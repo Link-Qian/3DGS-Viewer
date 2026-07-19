@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Gaussian Splatting Viewer - Diaoxiang 模型</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="stylesheet" href="css/model.css" />
+  <style>
+    .model-info-icon {
+      background: linear-gradient(135deg, #FF9500 0%, #FF6B00 100%);
+    }
+
+    .model-info-stat-value {
+      color: #FF9500;
+    }
+
+    /* AI 对话面板样式 */
+    .chat-panel {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 380px;
+      height: 500px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      z-index: 1001;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(20px) scale(0.95);
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .chat-panel.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
+
+    .chat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    }
+
+    .chat-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .chat-close {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: rgba(0, 0, 0, 0.05);
+      border-radius: 50%;
+      font-size: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-close:hover {
+      background: rgba(0, 0, 0, 0.1);
+      transform: rotate(90deg);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chat-message {
+      max-width: 85%;
+      animation: messageAppear 0.3s ease;
+    }
+
+    @keyframes messageAppear {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .chat-message.user {
+      align-self: flex-end;
+    }
+
+    .chat-message.assistant {
+      align-self: flex-start;
+    }
+
+    .message-content {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-wrap: break-word;
+    }
+
+    .chat-message.user .message-content {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+
+    .chat-message.assistant .message-content {
+      background: #f0f0f0;
+      color: #333;
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-message.loading .message-content {
+      background: #f0f0f0;
+    }
+
+    .loading-dots::after {
+      content: '';
+      animation: dots 1.5s infinite;
+    }
+
+    @keyframes dots {
+
+      0%,
+      20% {
+        content: '';
+      }
+
+      40% {
+        content: '.';
+      }
+
+      60% {
+        content: '..';
+      }
+
+      80%,
+      100% {
+        content: '...';
+      }
+    }
+
+    .chat-input-area {
+      padding: 16px 20px;
+      border-top: 1px solid rgba(0, 0, 0, 0.1);
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    #chat-input {
+      flex: 1;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      border-radius: 20px;
+      padding: 12px 16px;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      font-family: inherit;
+    }
+
+    #chat-input:focus {
+      border-color: #667eea;
+    }
+
+    .chat-send {
+      padding: 12px 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 20px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .chat-send:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 3px;
+    }
+
+    /* 对话按钮 */
+    .chat-toggle-btn {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+      transition: all 0.3s ease;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chat-toggle-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .chat-toggle-btn.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    @media (max-width: 768px) {
+      .chat-panel {
+        left: 10px;
+        right: 10px;
+        width: auto;
+        bottom: 80px;
+        height: 60vh;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- 加载动画 -->
+  <div class="loading-overlay" id="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">加载模型中...</div>
+  </div>
+
+  <!-- Dock 导航 -->
+  <nav class="dock glass" id="dock">
+    <div class="dock-content">
+      <a href="index.html" class="dock-logo">
+        <div class="dock-icon">🔗</div>
+        <span>3DGS</span>
+      </a>
+      <div class="dock-divider"></div>
+      <a href="index.html" class="dock-item">地图</a>
+      <a href="model1.html" class="dock-item">Gufo</a>
+      <a href="model2.html" class="dock-item active">Diaoxiang</a>
+    </div>
+  </nav>
+
+  <div id="viewer"></div>
+
+  <!-- 信息提示 -->
+  <div id="info" class="glass">
+    <span>🎨 demo2 | 左键拖动旋转 | 右键拖动平移 | 滚轮缩放</span>
+  </div>
+
+  <!-- 模型信息卡片 -->
+  <div class="model-info-card glass-strong" id="modelInfoCard">
+    <div class="model-info-header">
+      <div class="model-info-icon">🎨</div>
+      <div>
+        <div class="model-info-title">demo2</div>
+        <div class="model-info-location">📍 上海</div>
+      </div>
+    </div>
+    <div class="model-info-stats">
+      <div class="model-info-stat">
+        <div class="model-info-stat-value">147</div>
+        <div class="model-info-stat-label">MB</div>
+      </div>
+      <div class="model-info-stat">
+        <div class="model-info-stat-value">PLY</div>
+        <div class="model-info-stat-label">格式</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 控制按钮 -->
+  <div id="controls" class="glass">
+    <button id="zoom-in" title="放大">+</button>
+    <button id="zoom-out" title="缩小">−</button>
+    <button id="reset" title="重置视角">⟲</button>
+    <button id="toggle-rotate" title="自动旋转">↻</button>
+    <button id="switch-model" title="切换到模型1">←</button>
+  </div>
+
+  <!-- AI 对话按钮 -->
+  <button id="chat-toggle" class="chat-toggle-btn">💬</button>
+
+  <!-- AI 对话面板 -->
+  <div id="chat-panel" class="chat-panel">
+    <div class="chat-header">
+      <span class="chat-title">💬 AI 助手</span>
+      <button id="chat-close" class="chat-close">×</button>
+    </div>
+    <div id="chat-messages" class="chat-messages">
+      <div class="chat-message assistant">
+        <div class="message-content">你好！我是你的AI助手，正在浏览上海雕香木盒模型。有什么可以帮助你的吗？</div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <textarea id="chat-input" placeholder="输入消息..." rows="1"></textarea>
+      <button id="chat-send" class="chat-send">发送</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./js/three.module.js"
+    }
+  }
+  </script>
+  <script src="js/model2.js"></script>
+
+  <!-- AI 对话功能 -->
+  <script>
+    (function () {
+      const chatToggle = document.getElementById('chat-toggle');
+      const chatPanel = document.getElementById('chat-panel');
+      const chatClose = document.getElementById('chat-close');
+      const chatInput = document.getElementById('chat-input');
+      const chatSend = document.getElementById('chat-send');
+      const chatMessages = document.getElementById('chat-messages');
+
+      //  OpenAI 兼容 API 配置 - 支持 OpenAI / Kimi / DeepSeek 等兼容接口
+      const OPENAI_API_KEY = '';
+      const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
+      const OPENAI_MODEL = 'gpt-3.5-turbo';
+
+      let isChatOpen = false;
+      let isWaitingResponse = false;
+
+      function openChatPanel() {
+        chatPanel.classList.add('open');
+        chatToggle.classList.add('hidden');
+        isChatOpen = true;
+        setTimeout(() => chatInput.focus(), 100);
+      }
+
+      function closeChatPanel() {
+        chatPanel.classList.remove('open');
+        chatToggle.classList.remove('hidden');
+        isChatOpen = false;
+      }
+
+      function addMessage(content, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chat-message ${isUser ? 'user' : 'assistant'}`;
+        messageDiv.innerHTML = `<div class="message-content">${escapeHtml(content)}</div>`;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function addLoadingMessage() {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'chat-message assistant loading';
+        messageDiv.id = 'loading-message';
+        messageDiv.innerHTML = `<div class="message-content"><span class="loading-dots">思考中</span></div>`;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function removeLoadingMessage() {
+        const loadingMsg = document.getElementById('loading-message');
+        if (loadingMsg) loadingMsg.remove();
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      async function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message || isWaitingResponse) return;
+
+        if (!OPENAI_API_KEY) {
+          addMessage('请先设置 OpenAI API KEY', false);
+          chatInput.value = '';
+          return;
+        }
+
+        addMessage(message, true);
+        chatInput.value = '';
+        chatInput.style.height = 'auto';
+
+        isWaitingResponse = true;
+        addLoadingMessage();
+
+        try {
+          const response = await fetch(OPENAI_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${OPENAI_API_KEY}`
+            },
+            body: JSON.stringify({
+              model: OPENAI_MODEL,
+              messages: [
+                {
+                  role: 'system',
+                  content: '你是一个友好的AI助手，正在帮助用户了解 demo2 3D模型。请用简洁友好的方式回答用户的问题。'
+                },
+                {
+                  role: 'user',
+                  content: message
+                }
+              ],
+              temperature: 0.7
+            })
+          });
+
+          removeLoadingMessage();
+
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const data = await response.json();
+          const reply = data.choices[0].message.content;
+          addMessage(reply, false);
+        } catch (error) {
+          removeLoadingMessage();
+          console.error('OpenAI API error:', error);
+          addMessage('抱歉，连接AI服务出现问题，请稍后重试。', false);
+        }
+
+        isWaitingResponse = false;
+      }
+
+      // 事件监听
+      chatToggle.addEventListener('click', openChatPanel);
+      chatClose.addEventListener('click', closeChatPanel);
+      chatSend.addEventListener('click', sendMessage);
+
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      chatInput.addEventListener('input', () => {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = chatInput.scrollHeight + 'px';
+      });
+    })();
+  </script>
+</body>
+
+</html>;
+})();
+</script>
+</body>
+
+</html>

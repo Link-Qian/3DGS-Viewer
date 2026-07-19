@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Gaussian Splatting</title>
+  <link rel="stylesheet" href="css/leaflet.css" />
+  <link rel="stylesheet" href="css/home.css" />
+</head>
+
+<body>
+  <!-- 加载动画 -->
+  <div class="loading-overlay" id="loading">
+    <div class="loading-spinner"></div>
+  </div>
+
+  <!-- Dock 导航 -->
+  <nav class="dock glass" id="dock">
+    <div class="dock-content">
+      <a href="index.html" class="dock-logo">
+        <div class="dock-icon">🔗</div>
+        <span>3DGS</span>
+      </a>
+      <div class="dock-divider"></div>
+      <a href="index.html" class="dock-item active">地图</a>
+      <a href="model1.html" class="dock-item">demo1</a>
+      <a href="model2.html" class="dock-item">demo2</a>
+    </div>
+  </nav>
+
+  <!-- 全屏地图 -->
+  <div id="map"></div>
+
+  <!-- 暗角遮罩 -->
+  <div class="vignette" id="vignette"></div>
+
+  <!-- 重置视图按钮 -->
+  <button class="reset-view-btn glass-strong" id="resetViewBtn" onclick="resetView()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+      stroke-linejoin="round">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12" />
+      <path d="M3 3v9h9" />
+    </svg>
+    <span>重置视图</span>
+  </button>
+
+  <!-- 左侧标题 -->
+  <div class="hero-section" id="heroSection">
+    <div class="hero-badge">
+      <span>◉</span>
+      <span>WebGL Powered</span>
+    </div>
+    <h1 class="hero-title">
+      <span class="gradient">数字时代的</span>
+      <span class="gradient">沉浸式文化体验平台</span>
+    </h1>
+    <p class="hero-subtitle">3D Gaussian Splatting</p>
+  </div>
+
+  <!-- 右下角模型列表 -->
+  <div class="models-section" id="modelsSection">
+    <div class="models-header">
+      <span class="models-label">模型库</span>
+      <span class="models-count">2 个模型</span>
+    </div>
+
+    <a href="model1.html" class="model-card glass-strong">
+      <div class="model-icon">📦</div>
+      <div class="model-info">
+        <h3 class="model-name">demo1</h3>
+        <div class="model-meta-row">
+          <span>北京</span>
+          <div class="model-meta-dot"></div>
+          <span>167 MB</span>
+        </div>
+      </div>
+      <div class="model-arrow">›</div>
+    </a>
+
+    <a href="model2.html" class="model-card glass-strong">
+      <div class="model-icon">🎨</div>
+      <div class="model-info">
+        <h3 class="model-name">demo2</h3>
+        <div class="model-meta-row">
+          <span>上海</span>
+          <div class="model-meta-dot"></div>
+          <span>147 MB</span>
+        </div>
+      </div>
+      <div class="model-arrow">›</div>
+    </a>
+  </div>
+
+  <!-- 选中模型信息卡片 -->
+  <div class="selected-model-card glass-strong" id="selectedCard">
+    <button class="selected-close" onclick="deselectModel()">×</button>
+    <div class="selected-header">
+      <div class="selected-icon" id="selectedIcon">📦</div>
+      <div class="selected-title-group">
+        <h3 class="selected-title" id="selectedTitle">demo1</h3>
+        <p class="selected-location" id="selectedLocation">📍 北京</p>
+      </div>
+    </div>
+    <div class="selected-stats">
+      <div class="selected-stat">
+        <div class="selected-stat-value" id="selectedSize">167</div>
+        <div class="selected-stat-label">MB</div>
+      </div>
+      <div class="selected-stat">
+        <div class="selected-stat-value">PLY</div>
+        <div class="selected-stat-label">格式</div>
+      </div>
+    </div>
+    <p class="selected-desc" id="selectedDesc">高精度 3D Gaussian Splatting 模型</p>
+    <a href="model1.html" class="selected-btn" id="selectedLink">查看模型 ›</a>
+  </div>
+
+  <!-- 左下角角色助手 -->
+  <div id="character-container">
+    <div id="dialog-bubble" class="dialog">
+      <div id="dialog-text"></div>
+    </div>
+    <img id="character" src="" alt="assistant" />
+  </div>
+
+  <!-- AI 对话面板 -->
+  <div id="chat-panel" class="chat-panel">
+    <div class="chat-header">
+      <span class="chat-title">💬 与助手对话</span>
+      <button id="chat-close" class="chat-close">×</button>
+    </div>
+    <div id="chat-messages" class="chat-messages">
+      <div class="chat-message system">
+        <div class="message-content">你好！我是你的AI助手，有什么可以帮助你的吗？</div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <textarea id="chat-input" placeholder="输入消息..." rows="1"></textarea>
+      <button id="chat-send" class="chat-send">发送</button>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="js/leaflet.js"></script>
+  <script src="js/home.js"></script>
+
+  <!-- 角色助手脚本 -->
+  <script>
+    (function () {
+      const container = document.getElementById('character-container');
+      const character = document.getElementById('character');
+      const dialogText = document.getElementById('dialog-text');
+
+      // 角色图片列表
+      const characterImages = [
+        "images/lvzi.png",
+        "images/mio.png",
+        "images/mugi.png",
+        "images/yui.png",
+        "images/zi.png"
+      ];
+
+      // 随机选择一个角色
+      character.src = characterImages[Math.floor(Math.random() * characterImages.length)];
+
+      // 根据时间设置问候语
+      const hour = new Date().getHours();
+      let timeGreeting = "你好呀！";
+      if (hour < 11) timeGreeting = "早上好呀～今天也要元气满满";
+      else if (hour < 14) timeGreeting = "中午好，记得吃饭休息一下";
+      else if (hour < 18) timeGreeting = "下午好呀，喝点水继续加油";
+      else timeGreeting = "晚上好，今天辛苦啦";
+
+      // 消息列表
+      const messages = [
+        timeGreeting,
+        "欢迎来到3DGS展示平台！",
+        "点击地图标记可以查看模型位置",
+        "点击右侧卡片可以查看3D模型",
+        "有什么可以帮你的吗？"
+      ];
+
+      let currentMessageIndex = 0;
+      let isHovering = false;
+      let messageInterval = null;
+      let typingTimeout = null;
+
+      // 打字机效果
+      function typeWriter(text, callback) {
+        // 清除之前的打字定时器
+        if (typingTimeout) {
+          clearTimeout(typingTimeout);
+          typingTimeout = null;
+        }
+
+        dialogText.textContent = "";
+        let i = 0;
+        const speed = 60;
+
+        function typing() {
+          if (i < text.length) {
+            dialogText.textContent += text.charAt(i++);
+            typingTimeout = setTimeout(typing, speed);
+          } else if (callback) {
+            callback();
+          }
+        }
+
+        typing();
+      }
+
+      // 更新对话框
+      function updateDialog(text) {
+        typeWriter(text);
+      }
+
+      // 开始消息循环
+      function startMessageLoop() {
+        // 清除之前的轮播
+        if (messageInterval) {
+          clearInterval(messageInterval);
+        }
+
+        // 立即显示第一条消息
+        updateDialog(messages[0]);
+
+        // 设置轮播
+        messageInterval = setInterval(() => {
+          if (!isHovering) {
+            currentMessageIndex = (currentMessageIndex + 1) % messages.length;
+            updateDialog(messages[currentMessageIndex]);
+          }
+        }, 4000);
+      }
+
+      // 鼠标悬停事件
+      container.addEventListener("mouseenter", () => {
+        isHovering = true;
+        updateDialog("点击我进入对话页面！");
+        character.classList.add("jump");
+        setTimeout(() => {
+          character.classList.remove("jump");
+        }, 500);
+      });
+
+      container.addEventListener("mouseleave", () => {
+        isHovering = false;
+        updateDialog(messages[currentMessageIndex]);
+      });
+
+      // 点击打开对话面板
+      container.addEventListener("click", () => {
+        openChatPanel();
+      });
+
+      // 鼠标移动时的视差效果
+      window.addEventListener('mousemove', e => {
+        if (!isHovering) {
+          const rect = container.getBoundingClientRect();
+          const centerX = rect.left + rect.width / 2;
+          const deltaX = e.clientX - centerX;
+          const ratio = Math.max(-1, Math.min(1, deltaX / (window.innerWidth / 2)));
+          character.style.transform = `rotateY(${-ratio * 12}deg)`;
+        }
+      });
+
+      // 页面加载完成后启动
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startMessageLoop);
+      } else {
+        startMessageLoop();
+      }
+
+      // ====== AI 对话面板功能 ======
+      const chatPanel = document.getElementById('chat-panel');
+      const chatClose = document.getElementById('chat-close');
+      const chatInput = document.getElementById('chat-input');
+      const chatSend = document.getElementById('chat-send');
+      const chatMessages = document.getElementById('chat-messages');
+
+      //  OpenAI 兼容 API 配置 - 支持 OpenAI / Kimi / DeepSeek 等兼容接口
+      const OPENAI_API_KEY = '';
+      const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
+      const OPENAI_MODEL = 'gpt-3.5-turbo';
+
+      let isChatOpen = false;
+      let isWaitingResponse = false;
+
+      function openChatPanel() {
+        chatPanel.classList.add('open');
+        isChatOpen = true;
+        setTimeout(() => chatInput.focus(), 100);
+      }
+
+      function closeChatPanel() {
+        chatPanel.classList.remove('open');
+        isChatOpen = false;
+      }
+
+      function addMessage(content, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `chat-message ${isUser ? 'user' : 'assistant'}`;
+        messageDiv.innerHTML = `<div class="message-content">${escapeHtml(content)}</div>`;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function addLoadingMessage() {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'chat-message assistant loading';
+        messageDiv.id = 'loading-message';
+        messageDiv.innerHTML = `<div class="message-content"><span class="loading-dots">思考中</span></div>`;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function removeLoadingMessage() {
+        const loadingMsg = document.getElementById('loading-message');
+        if (loadingMsg) loadingMsg.remove();
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      async function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message || isWaitingResponse) return;
+
+        // 检查 API KEY
+        if (!OPENAI_API_KEY) {
+          addMessage('请先设置 OpenAI API KEY', false);
+          chatInput.value = '';
+          return;
+        }
+
+        addMessage(message, true);
+        chatInput.value = '';
+        chatInput.style.height = 'auto';
+
+        isWaitingResponse = true;
+        addLoadingMessage();
+
+        try {
+          const response = await fetch(OPENAI_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${OPENAI_API_KEY}`
+            },
+            body: JSON.stringify({
+              model: OPENAI_MODEL,
+              messages: [
+                {
+                  role: 'system',
+                  content: '你是一个友好的AI助手，正在帮助用户了解3D Gaussian Splatting文物展示平台。请用简洁友好的方式回答用户的问题。'
+                },
+                {
+                  role: 'user',
+                  content: message
+                }
+              ],
+              temperature: 0.7
+            })
+          });
+
+          removeLoadingMessage();
+
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+          }
+
+          const data = await response.json();
+          const reply = data.choices[0].message.content;
+          addMessage(reply, false);
+        } catch (error) {
+          removeLoadingMessage();
+          console.error('OpenAI API error:', error);
+          addMessage('抱歉，连接AI服务出现问题，请稍后重试。', false);
+        }
+
+        isWaitingResponse = false;
+      }
+
+      // 事件监听
+      chatClose.addEventListener('click', closeChatPanel);
+
+      chatSend.addEventListener('click', sendMessage);
+
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      // 自动调整输入框高度
+      chatInput.addEventListener('input', () => {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = chatInput.scrollHeight + 'px';
+      });
+
+      // 点击面板外部关闭
+      document.addEventListener('click', (e) => {
+        if (isChatOpen && !chatPanel.contains(e.target) && !container.contains(e.target)) {
+          closeChatPanel();
+        }
+      });
+    })();
+  </script>
+</body>
+
+</html>

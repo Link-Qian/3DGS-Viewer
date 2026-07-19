@@ -1,0 +1,320 @@
+/* 全局样式 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  background: #000;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* 液态玻璃 */
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glass-strong {
+  background: rgba(30, 30, 40, 0.75);
+  backdrop-filter: blur(80px) saturate(220%);
+  -webkit-backdrop-filter: blur(80px) saturate(220%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* 导航栏样式 - Dock 风格 */
+.dock {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 8px;
+  border-radius: 24px;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.dock.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-20px);
+  pointer-events: none;
+}
+
+.dock-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 16px;
+  transition: all 0.3s;
+}
+
+.dock-logo:hover { background: rgba(255, 255, 255, 0.1); }
+
+.dock-icon {
+  width: 28px;
+  height: 28px;
+  background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.dock-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 4px;
+}
+
+.dock-item {
+  padding: 8px 16px;
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.3s;
+  position: relative;
+}
+
+.dock-item:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.dock-item.active { color: #fff; background: rgba(255, 255, 255, 0.15); }
+.dock-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: #007AFF;
+  border-radius: 50%;
+}
+
+/* Viewer */
+#viewer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* 控制按钮 - 底部居中 */
+#controls {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  z-index: 100;
+  padding: 8px;
+  border-radius: 20px;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+#controls.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(20px);
+  pointer-events: none;
+}
+
+#controls button {
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+#controls button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.1);
+}
+
+#controls button:active {
+  transform: scale(0.95);
+}
+
+#controls button.active {
+  background: #34C759;
+}
+
+/* 信息提示 - 顶部居中 */
+#info {
+  position: fixed;
+  top: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
+  z-index: 100;
+  white-space: nowrap;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+#info.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px);
+  pointer-events: none;
+}
+
+/* 加载动画 */
+.loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.5s, visibility 0.5s;
+}
+
+.loading-overlay.hidden { opacity: 0; visibility: hidden; }
+
+.loading-spinner {
+  width: 48px;
+  height: 48px;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  border-top-color: #007AFF;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-bottom: 16px;
+}
+
+.loading-text {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 模型信息卡片 - 左下角 */
+.model-info-card {
+  position: fixed;
+  bottom: 120px;
+  left: 40px;
+  z-index: 100;
+  width: 280px;
+  padding: 20px;
+  border-radius: 20px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(20px);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.model-info-card.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.model-info-card.hidden {
+  opacity: 0;
+  transform: translateX(-20px);
+  pointer-events: none;
+}
+
+.model-info-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.model-info-icon {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+
+.model-info-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.model-info-location {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.model-info-stats {
+  display: flex;
+  gap: 12px;
+}
+
+.model-info-stat {
+  flex: 1;
+  text-align: center;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+}
+
+.model-info-stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #007AFF;
+  margin-bottom: 2px;
+}
+
+.model-info-stat-label {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  text-transform: uppercase;
+}
+
+/* 响应式 */
+@media (max-width: 900px) {
+  .dock { left: 16px; right: 16px; transform: none; border-radius: 20px; }
+  .dock.hidden { transform: translateY(-20px); }
+  #controls { bottom: 24px; gap: 8px; padding: 6px; border-radius: 16px; }
+  #controls button { width: 44px; height: 44px; font-size: 18px; border-radius: 12px; }
+  #info { top: 100px; font-size: 12px; padding: 8px 16px; }
+  .model-info-card { left: 24px; right: 24px; width: auto; bottom: 100px; }
+}

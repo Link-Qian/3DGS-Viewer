@@ -1,0 +1,5 @@
+# 3D Gaussian Splatting models
+*.ply
+
+# Character images (place your own)
+images/
